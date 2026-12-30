@@ -4,7 +4,7 @@
 
 - This is a logical **document-database** schema because the requested unit is a collection. Database product, authentication provider, file storage, vector search, and exact retention periods are **To confirm**.
 - Use generated IDs, UTC timestamps, server-side validation, and server-derived ownership. Never accept a student/user ID from a client as proof of ownership.
-- Do not store passwords, raw resume files, or resume text in these collections. Resume analysis is request-scoped; its temporary-file handling and deletion guarantees must be agreed before launch. Chat retention is also **To confirm** before persistent storage is enabled.
+- Do not store plaintext passwords, raw resume files, or resume text in these collections. Store only bcrypt password hashes. Resume analysis is request-scoped; its temporary-file handling and deletion guarantees must be agreed before launch. Chat retention is also **To confirm** before persistent storage is enabled.
 - `experiences` is a reserved, unapproved schema only. No experience data should be collected until the feature and privacy/approval workflow are added to requirements.
 
 ## Collections and fields
@@ -15,11 +15,10 @@ Types: `ObjectId`, `String`, `Boolean`, `Number`, `Date` (UTC), `Array<T>`, and 
 
 | Field | Type | Required rules |
 |---|---|---|
-| `authSubject` | String | Required; immutable identity from the approved authentication provider; never a password |
-| `email` | String | Required; normalized and unique |
-| `name` | String | Optional; display name only |
-| `role` | String | Required; `student` or `admin` |
-| `status` | String | Required; `active` or `disabled` |
+| `name` | String | Required; trimmed display name |
+| `email` | String | Required; trimmed, lowercase, and unique |
+| `passwordHash` | String | Required; bcrypt hash only; never return or log it |
+| `role` | String | Required; `student` or `admin`; public registration always assigns `student` |
 | `createdAt`, `updatedAt` | Date | Required; server-set |
 
 Student profile contains only the minimum identity fields. Eligibility inputs are request data and are not saved to `users` unless separately approved. Admin account provisioning is **To confirm**.

@@ -3,7 +3,7 @@
 ## Conventions
 
 - Base path: `/api/v1`; JSON unless a file upload is specified. All timestamps are ISO 8601 UTC.
-- Authentication provider, account provisioning, session mechanism, upload limits, supported file types, and chat/resume retention are **To confirm**. Proposed sign-in uses a secure, HttpOnly session cookie; do not return passwords or store them in application collections.
+- Authentication provider, account provisioning, session mechanism, upload limits, supported file types, and chat/resume retention are **To confirm**. Proposed sign-in uses a secure, HttpOnly session cookie; do not return submitted passwords or store them unhashed in application collections.
 - Roles: **Public** = signed out; **Student** = signed-in student; **Admin** = authorized placement coordinator; **Student/Admin** = either authenticated role. Authorization is enforced server-side.
 - Ownership is derived from the authenticated identity: students can access only their own profile, chats, and submitted resume data. Never accept `studentId`/`userId` from a request to select an owner. Admins cannot fetch student chats or resumes.
 - Chat endpoints that create/read `chatId` resources are conditional on an approved retention policy. Until then, Q&A must remain request/session-scoped and must not write persistent chat records.
@@ -13,11 +13,12 @@
 
 | Method and path | Allowed role | Request body | Success | Error codes |
 |---|---|---|---|---|
+| `POST /api/auth/register` | Public | `{ "name": "Alex Student", "email": "student@example.edu", "password": "…" }` | `201`; `{ "user": { "id": "…", "name": "Alex Student", "email": "student@example.edu", "role": "student" } }`; password is hashed and never returned | `400 VALIDATION_ERROR`, `409 DUPLICATE_EMAIL` |
 | `POST /auth/login` | Public | `{ "email": "student@example.edu", "password": "…" }` | `200`; sets session cookie; `{ "user": { "id": "…", "name": "…", "email": "…", "role": "student" } }` | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `429 RATE_LIMITED`, `503 AUTH_UNAVAILABLE` |
 | `POST /auth/logout` | Student/Admin | None | `204`; expires session cookie | `401 UNAUTHENTICATED` |
 | `GET /me` | Student/Admin | None | `200`; own safe profile `{ "id": "…", "name": "…", "email": "…", "role": "student" }` | `401 UNAUTHENTICATED`, `503 SERVICE_UNAVAILABLE` |
 
-There are **no register or forgot-password endpoints** until those unapproved flows are confirmed. Account creation and password reset must not be inferred from their placeholder screens.
+Self-registration is implemented at `POST /api/auth/register` for the current scope; it always creates a student account, even if a request includes another role. Login and forgot-password endpoints remain unimplemented until their flows are confirmed.
 
 ## Student endpoints
 
@@ -56,7 +57,7 @@ There are **no experience endpoints**: both experience screens are placeholders 
 | Wireframe screen | APIs needed / coverage | Gap or note |
 |---|---|---|
 | Login | `POST /auth/login` | Authentication provider/session decisions are **To confirm**. |
-| Register | None currently | Intentionally disabled placeholder; self-registration is **To confirm**. |
+| Register | `POST /api/auth/register` | Implemented for the current scope; always creates a student account. |
 | Forgot password | None currently | Intentionally disabled placeholder; reset method is **To confirm**. |
 | Student dashboard | `GET /me` | Dashboard has no other data in the current wireframe; chat history is unconfirmed. |
 | Profile | `GET /me` | Read-only identity only. Edit/profile data endpoints are a gap pending confirmation. |
