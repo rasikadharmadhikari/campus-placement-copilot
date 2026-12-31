@@ -24,6 +24,8 @@ const envSchema = z.object({
     .default('5000')
     .transform(Number)
     .pipe(z.number().int().min(1).max(65535)),
+  JWT_SECRET: z.string().min(32, 'Must be at least 32 characters'),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 })
 
 const result = envSchema.safeParse(process.env)

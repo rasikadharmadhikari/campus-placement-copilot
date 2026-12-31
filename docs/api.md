@@ -14,11 +14,11 @@
 | Method and path | Allowed role | Request body | Success | Error codes |
 |---|---|---|---|---|
 | `POST /api/auth/register` | Public | `{ "name": "Alex Student", "email": "student@example.edu", "password": "…" }` | `201`; `{ "user": { "id": "…", "name": "Alex Student", "email": "student@example.edu", "role": "student" } }`; password is hashed and never returned | `400 VALIDATION_ERROR`, `409 DUPLICATE_EMAIL` |
-| `POST /auth/login` | Public | `{ "email": "student@example.edu", "password": "…" }` | `200`; sets session cookie; `{ "user": { "id": "…", "name": "…", "email": "…", "role": "student" } }` | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `429 RATE_LIMITED`, `503 AUTH_UNAVAILABLE` |
-| `POST /auth/logout` | Student/Admin | None | `204`; expires session cookie | `401 UNAUTHENTICATED` |
-| `GET /me` | Student/Admin | None | `200`; own safe profile `{ "id": "…", "name": "…", "email": "…", "role": "student" }` | `401 UNAUTHENTICATED`, `503 SERVICE_UNAVAILABLE` |
+| `POST /api/auth/login` | Public | `{ "email": "student@example.edu", "password": "…" }` | `200`; sets an HttpOnly `placement_token` cookie containing a 15-minute JWT; `{ "user": { "id": "…", "name": "…", "email": "…", "role": "student" } }` | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS` (same message for unknown email and wrong password), `429 RATE_LIMITED`, `503 AUTH_UNAVAILABLE` |
+| `POST /api/auth/logout` | Student/Admin | None | `204`; expires `placement_token` using matching cookie options | `401 UNAUTHENTICATED` |
+| `GET /api/auth/me` | Student/Admin | None | `200`; own safe profile `{ "id": "…", "name": "…", "email": "…", "role": "student" }` | `401 UNAUTHENTICATED`, `503 SERVICE_UNAVAILABLE` |
 
-Self-registration is implemented at `POST /api/auth/register` for the current scope; it always creates a student account, even if a request includes another role. Login and forgot-password endpoints remain unimplemented until their flows are confirmed.
+Self-registration is implemented at `POST /api/auth/register` for the current scope; it always creates a student account, even if a request includes another role. Login is limited to five attempts per IP per 15 minutes. Forgot-password remains unimplemented until its flow is confirmed.
 
 ## Student endpoints
 
@@ -56,11 +56,11 @@ There are **no experience endpoints**: both experience screens are placeholders 
 
 | Wireframe screen | APIs needed / coverage | Gap or note |
 |---|---|---|
-| Login | `POST /auth/login` | Authentication provider/session decisions are **To confirm**. |
+| Login | `POST /api/auth/login` | Uses a short-lived JWT session cookie. |
 | Register | `POST /api/auth/register` | Implemented for the current scope; always creates a student account. |
 | Forgot password | None currently | Intentionally disabled placeholder; reset method is **To confirm**. |
-| Student dashboard | `GET /me` | Dashboard has no other data in the current wireframe; chat history is unconfirmed. |
-| Profile | `GET /me` | Read-only identity only. Edit/profile data endpoints are a gap pending confirmation. |
+| Student dashboard | `GET /api/auth/me` | Dashboard has no other data in the current wireframe; chat history is unconfirmed. |
+| Profile | `GET /api/auth/me` | Read-only identity only. Edit/profile data endpoints are a gap pending confirmation. |
 | Company list | `GET /companies` | Covered. |
 | Company detail and eligibility result | `GET /companies/{companyId}`, `POST /companies/{companyId}/eligibility-checks`, `GET /documents/{documentId}` for citation | Criterion schema/operators need coordinator confirmation. |
 | Chat with sources | `POST /chats`, `GET /chats/{chatId}`, `POST /chats/{chatId}/messages`, report endpoint, `GET /documents/{documentId}` | Persistent chat access depends on approved retention; sources must only reference published documents. |
@@ -71,6 +71,6 @@ There are **no experience endpoints**: both experience screens are placeholders 
 | Manage companies | `GET /admin/companies`, `POST /admin/companies`, `PATCH /admin/companies/{companyId}` | Covered; authorized admin provisioning is **To confirm**. |
 | Manage documents | `GET /admin/documents`, `POST /admin/documents`, `PATCH /admin/documents/{documentId}`, `PUT /admin/documents/{documentId}/file` | Covers upload, metadata, publish/retire, and replacement; ingestion happens asynchronously. |
 | Approve experiences | None | Intentional out-of-scope placeholder; no workflow/API. |
-| Logout | `POST /auth/logout` | Available to every authenticated screen through shared session handling. |
+| Logout | `POST /api/auth/logout` | Available to every authenticated screen through shared session handling. |
 
 The wireframe set also lacks a student document-browse/search screen even though that feature is **Should have** in the requirements; `GET /documents` is designed, but a screen is still needed if that feature is included in the pilot.
