@@ -18,8 +18,8 @@ Mobile-first: single-column screens, stacked cards, large tap targets, and a com
 ```
 - **Elements/actions:** Email and password fields; submit credentials.
 - **Access:** Signed-out visitors.
-- **States:** Loading: submit disabled, “Signing in…”. Empty: blank fields with hints. Error: inline invalid-credentials or service message; preserve email.
-- **Destinations:** Log in → student dashboard or admin dashboard according to assigned role. Register → register. Forgot password? → forgot password.
+- **States:** Loading: submit disabled, “Signing in…”. Empty: blank fields with hints. Error: inline validation, invalid-credentials, rate-limit, or service message; preserve email. A successful registration shows a confirmation message here.
+- **Destinations:** Log in → signed-in name/role placeholder for Day 10 (student/admin dashboards follow later). Register → register. Forgot password? → forgot password.
 
 ### Register
 ```text
@@ -35,10 +35,10 @@ Mobile-first: single-column screens, stacked cards, large tap targets, and a com
 | Back to login                |
 +------------------------------+
 ```
-- **Elements/actions:** Proposed name, email, and password fields. Student self-registration is **To confirm**; do not enable account creation until approved.
-- **Access:** Signed-out visitors, if self-registration is enabled.
-- **States:** Loading: none until registration is approved. Empty: explain that registration is not enabled pending confirmation. Error: show service error if an approved registration flow is later enabled.
-- **Destinations:** Registration not enabled → no navigation. If self-registration is approved, submit → student dashboard (**To confirm**). Back to login → login.
+- **Elements/actions:** Name, email, and password fields; creates a student account through the current registration API.
+- **Access:** Signed-out visitors.
+- **States:** Loading: submit disabled and “Creating account…”. Empty: blank fields with hints. Error: inline validation, duplicate-account, or service message.
+- **Destinations:** Submit → login with a success message. Back to login → login.
 
 ### Forgot password
 ```text
