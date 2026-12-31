@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "typecheck": "npm --prefix server run typecheck",
+    "seed:admin": "npm --prefix server run seed:admin"
+  },
   "dependencies": {
     "cookie-parser": "^1.4.7",
     "express-rate-limit": "^8.7.6",

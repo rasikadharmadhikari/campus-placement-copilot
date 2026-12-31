@@ -41,6 +41,7 @@ Self-registration is implemented at `POST /api/auth/register` for the current sc
 
 | Method and path | Allowed role | Request body | Success | Error codes |
 |---|---|---|---|---|
+| `GET /api/admin/ping` | Admin | None | `200`; `{ "status": "ok" }` | `401 UNAUTHENTICATED`, `403 FORBIDDEN` |
 | `GET /admin/dashboard` | Admin | None | `200`; `{ "documentCounts": { "draft": 0, "published": 0, "retired": 0 }, "companyCount": 0 }` | `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `503 SERVICE_UNAVAILABLE` |
 | `GET /admin/companies` | Admin | None; optional `cursor`, `limit` query | `200`; `{ "items": [company records], "nextCursor": null }` | `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `503 SERVICE_UNAVAILABLE` |
 | `POST /admin/companies` | Admin | `{ "name": "Example Co", "description": "…", "criteriaStatus": "current", "criteria": [{ "key": "gpa", "label": "Minimum GPA", "valueType": "number", "operator": "gte", "expectedValue": 3.0, "required": true, "sourceDocumentId": "…" }] }` | `201`; created company | `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `409 DUPLICATE_COMPANY`, `422 INVALID_CRITERIA` |

@@ -1,10 +1,11 @@
 import bcrypt from 'bcrypt'
 import rateLimit from 'express-rate-limit'
 import jwt from 'jsonwebtoken'
-import { Router, type Request } from 'express'
+import { Router } from 'express'
 import { z } from 'zod'
 import { env } from '../config/env.js'
 import { User, type UserRole } from '../models/User.js'
+import { requireAuth } from '../middleware/auth.js'
 
 const router = Router()
 const cookieName = 'placement_token'
@@ -49,31 +50,6 @@ function isDuplicateKeyError(error: unknown): boolean {
     'code' in error &&
     error.code === 11000
   )
-}
-
-function isUserRole(value: unknown): value is UserRole {
-  return value === 'student' || value === 'admin'
-}
-
-function readToken(request: Request) {
-  const token: unknown = request.cookies?.[cookieName]
-  if (typeof token !== 'string') return null
-
-  try {
-    const payload = jwt.verify(token, env.JWT_SECRET, {
-      algorithms: ['HS256'],
-    })
-    if (
-      typeof payload === 'string' ||
-      typeof payload.sub !== 'string' ||
-      !isUserRole(payload.role)
-    ) {
-      return null
-    }
-    return payload
-  } catch {
-    return null
-  }
 }
 
 function safeUser(user: {
@@ -198,23 +174,14 @@ router.post('/login', loginRateLimit, async (request, response) => {
   }
 })
 
-router.post('/logout', (request, response) => {
-  if (!readToken(request)) {
-    return response.status(401).json({
-      error: {
-        code: 'UNAUTHENTICATED',
-        message: 'Authentication required',
-      },
-    })
-  }
-
+router.post('/logout', requireAuth, (_request, response) => {
   response.clearCookie(cookieName, cookieOptions)
   return response.status(204).end()
 })
 
-router.get('/me', async (request, response) => {
-  const payload = readToken(request)
-  if (!payload) {
+router.get('/me', requireAuth, (request, response) => {
+  const user = request.authUser
+  if (!user) {
     return response.status(401).json({
       error: {
         code: 'UNAUTHENTICATED',
@@ -222,28 +189,7 @@ router.get('/me', async (request, response) => {
       },
     })
   }
-
-  try {
-    const user = await User.findById(payload.sub)
-    if (!user) {
-      return response.status(401).json({
-        error: {
-          code: 'UNAUTHENTICATED',
-          message: 'Authentication required',
-        },
-      })
-    }
-    return response.status(200).json(safeUser(user))
-  } catch (error) {
-    const errorType = error instanceof Error ? error.name : 'UnknownError'
-    console.error(`Current user lookup failed (${errorType})`)
-    return response.status(503).json({
-      error: {
-        code: 'SERVICE_UNAVAILABLE',
-        message: 'Unable to retrieve the current user',
-      },
-    })
-  }
+  return response.status(200).json(user)
 })
 
 export default router
