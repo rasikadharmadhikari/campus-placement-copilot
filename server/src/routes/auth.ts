@@ -1,11 +1,14 @@
 import bcrypt from 'bcrypt'
+import { createHash, randomBytes } from 'node:crypto'
 import rateLimit from 'express-rate-limit'
 import jwt from 'jsonwebtoken'
 import { Router } from 'express'
 import { z } from 'zod'
 import { env } from '../config/env.js'
 import { User, type UserRole } from '../models/User.js'
+import { PasswordResetToken } from '../models/PasswordResetToken.js'
 import { requireAuth } from '../middleware/auth.js'
+import { sendPasswordResetEmail } from '../services/mail.js'
 
 const router = Router()
 const cookieName = 'placement_token'
@@ -29,6 +32,34 @@ const loginSchema = z.object({
   password: z.string().min(1),
 })
 
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
+})
+
+const resetPasswordSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/i),
+  password: registrationSchema.shape.password,
+})
+
+const recoveryMessage =
+  'If an account with that email exists, password reset instructions have been sent.'
+
+function createRecoveryRateLimit() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_request, response) =>
+      response.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many password reset attempts. Please try again later.',
+        },
+      }),
+  })
+}
+
 const loginRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
@@ -42,6 +73,9 @@ const loginRateLimit = rateLimit({
       },
     }),
 })
+
+const forgotPasswordRateLimit = createRecoveryRateLimit()
+const resetPasswordRateLimit = createRecoveryRateLimit()
 
 function isDuplicateKeyError(error: unknown): boolean {
   return (
@@ -173,6 +207,122 @@ router.post('/login', loginRateLimit, async (request, response) => {
     })
   }
 })
+
+router.post(
+  '/forgot-password',
+  forgotPasswordRateLimit,
+  async (request, response) => {
+    const result = forgotPasswordSchema.safeParse(request.body)
+
+    if (!result.success) {
+      const fields = Object.fromEntries(
+        result.error.issues.map((issue) => [
+          issue.path.join('.'),
+          issue.message,
+        ]),
+      )
+      return response.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid password reset input',
+          fields,
+        },
+      })
+    }
+
+    try {
+      const user = await User.findOne({ email: result.data.email })
+      if (user) {
+        const token = randomBytes(32).toString('hex')
+        const tokenHash = createHash('sha256').update(token).digest('hex')
+        await PasswordResetToken.create({
+          userId: user._id,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        })
+        const resetUrl = new URL('/reset-password', env.CLIENT_URL)
+        resetUrl.searchParams.set('token', token)
+        await sendPasswordResetEmail(user.email, resetUrl.toString())
+      }
+
+      return response.status(200).json({ message: recoveryMessage })
+    } catch (error) {
+      const errorType = error instanceof Error ? error.name : 'UnknownError'
+      console.error(`Password reset request failed (${errorType})`)
+      return response.status(503).json({
+        error: {
+          code: 'PASSWORD_RESET_UNAVAILABLE',
+          message: recoveryMessage,
+        },
+      })
+    }
+  },
+)
+
+router.post(
+  '/reset-password',
+  resetPasswordRateLimit,
+  async (request, response) => {
+    const result = resetPasswordSchema.safeParse(request.body)
+
+    if (!result.success) {
+      const fields = Object.fromEntries(
+        result.error.issues.map((issue) => [
+          issue.path.join('.'),
+          issue.message,
+        ]),
+      )
+      return response.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid password reset input',
+          fields,
+        },
+      })
+    }
+
+    try {
+      const passwordHash = await bcrypt.hash(result.data.password, 12)
+      const tokenHash = createHash('sha256')
+        .update(result.data.token)
+        .digest('hex')
+      const resetToken = await PasswordResetToken.findOneAndDelete({
+        tokenHash,
+        expiresAt: { $gt: new Date() },
+      })
+
+      if (!resetToken) {
+        return response.status(400).json({
+          error: {
+            code: 'INVALID_RESET_TOKEN',
+            message: 'This password reset link is invalid or has expired.',
+          },
+        })
+      }
+
+      const update = await User.updateOne(
+        { _id: resetToken.userId },
+        { $set: { passwordHash } },
+      )
+      if (update.matchedCount !== 1) {
+        throw new Error('Password reset user no longer exists')
+      }
+
+      return response.status(200).json({
+        message: 'Your password has been reset. You can now log in.',
+      })
+    } catch (error) {
+      const errorType = error instanceof Error ? error.name : 'UnknownError'
+      console.error(`Password reset failed (${errorType})`)
+      return response.status(503).json({
+        error: {
+          code: 'PASSWORD_RESET_UNAVAILABLE',
+          message: 'Unable to reset your password at this time.',
+        },
+      })
+    }
+  },
+)
 
 router.post('/logout', requireAuth, (_request, response) => {
   response.clearCookie(cookieName, cookieOptions)

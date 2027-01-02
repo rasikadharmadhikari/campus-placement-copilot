@@ -21,7 +21,7 @@ Types: `ObjectId`, `String`, `Boolean`, `Number`, `Date` (UTC), `Array<T>`, and 
 | `role` | String | Required; `student` or `admin`; public registration always assigns `student` |
 | `createdAt`, `updatedAt` | Date | Required; server-set |
 
-Student profile contains only the minimum identity fields. Eligibility inputs are request data and are not saved to `users` unless separately approved. Admin account provisioning is **To confirm**.
+Student profile data is stored as an optional embedded `profile` object on the owning `users` record. When present, all profile fields are required: `branch` (`Computer Science`, `Information Technology`, `Electronics and Telecommunication`, `Electrical Engineering`, `Mechanical Engineering`, `Civil Engineering`, `Artificial Intelligence and Data Science`, or `Artificial Intelligence and Machine Learning`), `cgpa` (0–10), `backlogs` (a non-negative integer), and `skills` (up to 20 non-empty, unique strings). An absent profile means the student has not filled it in; missing `cgpa` or `backlogs` must never be interpreted as zero. Eligibility-check answers remain request data and are not saved to `users` unless separately approved. Admin account provisioning is **To confirm**.
 
 ### `companies`
 

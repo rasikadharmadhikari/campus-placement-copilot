@@ -15,16 +15,20 @@
 |---|---|---|---|---|
 | `POST /api/auth/register` | Public | `{ "name": "Alex Student", "email": "student@example.edu", "password": "…" }` | `201`; `{ "user": { "id": "…", "name": "Alex Student", "email": "student@example.edu", "role": "student" } }`; password is hashed and never returned | `400 VALIDATION_ERROR`, `409 DUPLICATE_EMAIL` |
 | `POST /api/auth/login` | Public | `{ "email": "student@example.edu", "password": "…" }` | `200`; sets an HttpOnly `placement_token` cookie containing a 15-minute JWT; `{ "user": { "id": "…", "name": "…", "email": "…", "role": "student" } }` | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS` (same message for unknown email and wrong password), `429 RATE_LIMITED`, `503 AUTH_UNAVAILABLE` |
+| `POST /api/auth/forgot-password` | Public | `{ "email": "student@example.edu" }` | `200`; `{ "message": "If an account with that email exists, password reset instructions have been sent." }`; same message whether or not the account exists; emailed reset links expire after 15 minutes and are single-use | `400 VALIDATION_ERROR`, `429 RATE_LIMITED`, `503 PASSWORD_RESET_UNAVAILABLE` |
+| `POST /api/auth/reset-password` | Public | `{ "token": "…", "password": "…" }`; password must be at least 8 characters | `200`; `{ "message": "Your password has been reset. You can now log in." }`; token is invalidated upon use | `400 VALIDATION_ERROR` or `INVALID_RESET_TOKEN`, `429 RATE_LIMITED`, `503 PASSWORD_RESET_UNAVAILABLE` |
 | `POST /api/auth/logout` | Student/Admin | None | `204`; expires `placement_token` using matching cookie options | `401 UNAUTHENTICATED` |
 | `GET /api/auth/me` | Student/Admin | None | `200`; own safe profile `{ "id": "…", "name": "…", "email": "…", "role": "student" }` | `401 UNAUTHENTICATED`, `503 SERVICE_UNAVAILABLE` |
 
-Self-registration is implemented at `POST /api/auth/register` for the current scope; it always creates a student account, even if a request includes another role. Login is limited to five attempts per IP per 15 minutes. Forgot-password remains unimplemented until its flow is confirmed.
+Self-registration is implemented at `POST /api/auth/register` for the current scope; it always creates a student account, even if a request includes another role. Login, forgot-password, and reset-password are limited to five attempts per IP per 15 minutes. Password reset tokens are stored as SHA-256 hashes and removed atomically when used.
 
 ## Student endpoints
 
 | Method and path | Allowed role | Request body | Success | Error codes |
 |---|---|---|---|---|
 | `GET /companies` | Student | None; optional `cursor`, `limit` query | `200`; `{ "items": [{ "id": "…", "name": "…", "criteriaUpdatedAt": "…", "criteriaStatus": "current" }], "nextCursor": null }`; only current criteria | `401 UNAUTHENTICATED`, `503 SERVICE_UNAVAILABLE` |
+| `GET /api/profile` | Student | None | `200`; `{ "profile": null }` when not yet filled in, or `{ "profile": { "branch": "Computer Science", "cgpa": 8.2, "backlogs": 0, "skills": ["JavaScript"] } }` | `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `503 SERVICE_UNAVAILABLE` |
+| `PUT /api/profile` | Student | `{ "branch": "Computer Science", "cgpa": 8.2, "backlogs": 0, "skills": ["JavaScript"] }`; all fields required, branch allowlisted, CGPA 0–10, backlogs a non-negative integer, up to 20 trimmed unique skills; unknown fields rejected | `200`; `{ "profile": { ... } }` with the saved profile | `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `503 SERVICE_UNAVAILABLE` |
 | `GET /companies/{companyId}` | Student | None | `200`; company name, current criteria, source references and updated date | `401 UNAUTHENTICATED`, `404 NOT_FOUND`, `409 CRITERIA_UNAVAILABLE` |
 | `POST /companies/{companyId}/eligibility-checks` | Student | `{ "answers": { "gpa": 3.2 } }`; keys must match published criteria and values must use the criterion's declared type | `200`; `{ "overall": "met|not_met|unknown", "criteria": [{ "key": "…", "label": "…", "result": "met|not_met|unknown", "source": { "documentId": "…", "title": "…" } }] }`; not an official decision; do not persist answers | `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `404 NOT_FOUND`, `409 CRITERIA_UNAVAILABLE`, `422 INVALID_CRITERION_VALUE` |
 | `GET /documents` | Student | None; optional `q`, `cursor`, `limit` query | `200`; `{ "items": [{ "id": "…", "title": "…", "updatedAt": "…" }], "nextCursor": null }`; published documents only | `401 UNAUTHENTICATED`, `503 SERVICE_UNAVAILABLE` |
@@ -59,9 +63,9 @@ There are **no experience endpoints**: both experience screens are placeholders 
 |---|---|---|
 | Login | `POST /api/auth/login` | Uses a short-lived JWT session cookie. |
 | Register | `POST /api/auth/register` | Implemented for the current scope; always creates a student account. |
-| Forgot password | None currently | Intentionally disabled placeholder; reset method is **To confirm**. |
+| Forgot password and reset password | `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Reset links use the configured client URL; SMTP settings must be configured on the server. |
 | Student dashboard | `GET /api/auth/me` | Dashboard has no other data in the current wireframe; chat history is unconfirmed. |
-| Profile | `GET /api/auth/me` | Read-only identity only. Edit/profile data endpoints are a gap pending confirmation. |
+| Profile | `GET /api/auth/me`, `GET /api/profile`, `PUT /api/profile` | Identity is read-only; student profile fields are editable through the profile endpoints. |
 | Company list | `GET /companies` | Covered. |
 | Company detail and eligibility result | `GET /companies/{companyId}`, `POST /companies/{companyId}/eligibility-checks`, `GET /documents/{documentId}` for citation | Criterion schema/operators need coordinator confirmation. |
 | Chat with sources | `POST /chats`, `GET /chats/{chatId}`, `POST /chats/{chatId}/messages`, report endpoint, `GET /documents/{documentId}` | Persistent chat access depends on approved retention; sources must only reference published documents. |

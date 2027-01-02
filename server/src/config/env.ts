@@ -25,6 +25,16 @@ const envSchema = z.object({
     .transform(Number)
     .pipe(z.number().int().min(1).max(65535)),
   JWT_SECRET: z.string().min(32, 'Must be at least 32 characters'),
+  CLIENT_URL: z.string().url(),
+  SMTP_HOST: z.string().min(1, 'Required'),
+  SMTP_PORT: z
+    .string()
+    .default('587')
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(65535)),
+  SMTP_USER: z.string().min(1, 'Required'),
+  SMTP_PASS: z.string().min(1, 'Required'),
+  SMTP_FROM: z.string().min(1, 'Required'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 })
 

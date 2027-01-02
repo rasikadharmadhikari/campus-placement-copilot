@@ -77,15 +77,21 @@ Mobile-first: single-column screens, stacked cards, large tap targets, and a com
 ### Profile
 ```text
 +------------------------------+
-| ← Dashboard       Profile    |
+| Dashboard         Profile    |
 | Name: [account name]         |
 | Email: [account email]       |
+| Branch            [Select ▼] |
+| CGPA              [________] |
+| Backlogs          [________] |
+| Skills            [________] |
+| [Skill tag] [Remove] [Add]   |
+| [ Save profile ]             |
 | Logout                       |
 +------------------------------+
 ```
-- **Elements/actions:** View signed-in account identity. Profile editing and any stored academic/eligibility details are **To confirm**; no edit/save controls until approved.
+- **Elements/actions:** View read-only signed-in account identity; edit branch, CGPA, backlogs, and up to 20 unique skills; add/remove skills as tags and save the profile.
 - **Access:** Signed-in student, own profile only.
-- **States:** Loading: identity skeleton. Empty: missing name shown as unavailable. Error: identity load failure with retry.
+- **States:** Loading: account/profile loading indicator. Empty: blank editable fields when no profile is saved. Saving: disabled save button and progress label. Success: saved confirmation. Error: explain load/save failure and allow retry; validation errors are shown beside fields. A 401 returns to login.
 - **Destinations:** ← Dashboard → student dashboard. Logout → login.
 
 ### Company list

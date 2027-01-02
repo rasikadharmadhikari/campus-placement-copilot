@@ -15,9 +15,20 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password.'),
 })
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address.').toLowerCase(),
+})
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, 'This reset link is missing its token.'),
+  password: z.string().min(8, 'Password must be at least 8 characters.'),
+})
+
 export type AuthFieldName = 'name' | 'email' | 'password'
 export type RegistrationInput = z.infer<typeof registrationSchema>
 export type LoginInput = z.infer<typeof loginSchema>
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
 export type AuthFieldErrors = Partial<Record<AuthFieldName, string>>
 
 export function getFieldErrors(

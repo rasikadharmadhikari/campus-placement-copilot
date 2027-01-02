@@ -129,6 +129,14 @@ function LoginPage() {
           type="password"
           value={form.password}
         />
+        <div className="-mt-3 text-right">
+          <Link
+            className="text-sm font-semibold text-blue-700 underline-offset-4 hover:underline"
+            to="/forgot-password"
+          >
+            Forgot password?
+          </Link>
+        </div>
 
         <button
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:bg-blue-400"
